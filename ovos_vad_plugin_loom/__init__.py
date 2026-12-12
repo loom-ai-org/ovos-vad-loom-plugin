@@ -62,6 +62,9 @@ class LoomVAD(VADEngine):
         options = {} if verify is None else {"verify": verify}
         self.model = loom.Model.from_file(path, **options)
         self.stream = self.model.speech2class.stream()
+        # the first push builds the compute graph; do it here, not on live audio
+        self.stream.push([0.0] * max(self.push_bytes // 2, 512))
+        self.stream.reset()
         self._silent = True
 
     def reset(self):

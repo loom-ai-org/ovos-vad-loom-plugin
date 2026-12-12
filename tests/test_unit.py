@@ -14,8 +14,12 @@ class FakeStream:
         self.answers = list(answers)
         self.pushed = []
         self.resets = 0
+        self.warm = None
 
     def push(self, samples):
+        if self.warm is None:  # the plugin's warm-up push
+            self.warm = len(samples)
+            return SimpleNamespace(probability=lambda label: [])
         self.pushed.append(samples)
         probs = self.answers.pop(0)
         return SimpleNamespace(probability=lambda label: probs if label == "speech" else None)
@@ -68,7 +72,7 @@ def test_reset_resets_stream_and_decision():
     vad, stream, _ = make_vad([[0.9]])
     vad.is_silence(b"\0\0" * 512)
     vad.reset()
-    assert stream.resets == 1
+    assert stream.resets == 2  # one after the warm-up
     assert vad._silent is True
 
 
@@ -121,3 +125,9 @@ def test_reset_drops_pending_audio():
     vad.reset()
     vad.is_silence(b"\0\0" * 512)
     assert stream.pushed == []
+
+
+def test_model_is_warmed_up_on_load():
+    vad, stream, _ = make_vad([], push_ms=256)
+    assert stream.warm == 4096
+    assert stream.resets == 1
