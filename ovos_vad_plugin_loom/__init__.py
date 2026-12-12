@@ -1,0 +1,74 @@
+import os
+import urllib.request
+from array import array
+from pathlib import Path
+from typing import Optional
+
+import loom
+from ovos_plugin_manager.templates.vad import VADEngine
+
+MODEL_REPO = "loom-ai-org/silero-vad-loom"
+MODEL_REVISION = "01603e4021922aaee1f759ddaf365d56baad6279"
+MODEL_FILE = "silero-vad.gguf"
+
+
+def cache_dir() -> Path:
+    base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
+    return Path(base) / "ovos-vad-plugin-loom" / MODEL_REVISION
+
+
+def download_model(directory: Optional[Path] = None) -> Path:
+    """Download the model and its signature from the pinned revision, once.
+
+    The engine looks for `<file>.sig` beside the model, so both go in one folder.
+    """
+    directory = directory or cache_dir()
+    model = directory / MODEL_FILE
+    for name in (MODEL_FILE + ".sig", MODEL_FILE):
+        target = directory / name
+        if target.is_file():
+            continue
+        directory.mkdir(parents=True, exist_ok=True)
+        url = f"https://huggingface.co/{MODEL_REPO}/resolve/{MODEL_REVISION}/{name}"
+        partial = target.with_name(name + ".part")
+        with urllib.request.urlopen(url, timeout=60) as response, open(partial, "wb") as out:
+            out.write(response.read())
+        partial.replace(target)
+    return model
+
+
+class LoomVAD(VADEngine):
+    """Silero VAD v6 on the loom runtime.
+
+    The model gives one speech probability per 512-sample (32 ms) frame and carries
+    its state from one push to the next, so chunks of any length can go in.
+    A chunk that completes no frame keeps the last decision.
+    """
+
+    def __init__(self, config=None, sample_rate=None):
+        super().__init__(config, sample_rate)
+        if self.sample_rate != 16000:
+            raise ValueError(f"Silero VAD takes 16000 Hz audio, not {self.sample_rate}")
+        self.threshold = self.config.get("threshold", 0.5)
+        path = self.config.get("model") or download_model()
+        # loom-py-rt 1.0.0 checks no signature and takes no `verify`; pass it only when set.
+        verify = self.config.get("verify")
+        options = {} if verify is None else {"verify": verify}
+        self.model = loom.Model.from_file(path, **options)
+        self.stream = self.model.speech2class.stream()
+        self._silent = True
+
+    def reset(self):
+        self.stream.reset()
+        self._silent = True
+
+    def speech_probabilities(self, chunk: bytes) -> list:
+        """Push 16-bit mono PCM and return the speech probability of each frame it completes."""
+        samples = array("h", chunk)
+        return self.stream.push([s / 32768.0 for s in samples]).probability("speech")
+
+    def is_silence(self, chunk) -> bool:
+        probabilities = self.speech_probabilities(chunk)
+        if probabilities:
+            self._silent = max(probabilities) < self.threshold
+        return self._silent
