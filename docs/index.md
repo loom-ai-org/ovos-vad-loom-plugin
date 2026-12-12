@@ -14,12 +14,12 @@ The plugin gives the OpenVoiceOS listener a voice activity detector. The detecto
 
 The model gives one speech probability for each frame of 512 samples (32 ms) at 16 kHz. The plugin keeps one loom frame stream open. The stream keeps the model state from one chunk to the next, so the listener can send chunks of any length. The plugin does these steps for each chunk:
 
-1. It converts the 16-bit mono PCM to floats.
-2. It pushes the floats into the stream.
-3. If the chunk completes one or more frames, the chunk is speech when one frame has a probability at or above `threshold`.
-4. If the chunk completes no frame, the plugin keeps the decision of the last chunk.
+1. It adds the chunk to a buffer. Until the buffer holds `push_ms` of audio, it returns the last decision.
+2. It converts the buffered 16-bit mono PCM to floats and pushes them into the stream.
+3. If the push completes one or more frames, the audio is speech when one frame has a probability at or above `threshold`.
+4. If the push completes no frame, the plugin keeps the last decision.
 
-`reset()` clears the stream state and sets the decision to silence.
+`reset()` clears the stream state and the buffer, and sets the decision to silence.
 
 The plugin accepts only 16 kHz audio. Other sample rates cause a `ValueError`.
 
@@ -28,6 +28,7 @@ The plugin accepts only 16 kHz audio. Other sample rates cause a `ValueError`.
 | Key | Default | Function |
 | :--- | :--- | :--- |
 | `threshold` | `0.5` | Speech probability at which a frame is speech. |
+| `push_ms` | `256` | Audio the plugin collects before one push into loom. Each push has a fixed cost (about 25 ms on a Pi Zero W), so small pushes run slower than real time. The decision lags by up to this time. |
 | `model` | none | Path to a local `silero-vad.gguf`. Put its `.sig` file in the same folder. |
 | `verify` | `null` | Signature policy for loom: `null` (loom decides), `true`, `false`, `"warn"`. Needs a loom-py-rt version with signature checks. |
 

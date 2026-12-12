@@ -43,6 +43,10 @@ class LoomVAD(VADEngine):
     The model gives one speech probability per 512-sample (32 ms) frame and carries
     its state from one push to the next, so chunks of any length can go in.
     A chunk that completes no frame keeps the last decision.
+
+    Each push into loom has a fixed cost (about 25 ms on a Pi Zero W), so the plugin
+    collects `push_ms` of audio (default 256) before it pushes. The decision lags by
+    up to that time.
     """
 
     def __init__(self, config=None, sample_rate=None):
@@ -50,6 +54,8 @@ class LoomVAD(VADEngine):
         if self.sample_rate != 16000:
             raise ValueError(f"Silero VAD takes 16000 Hz audio, not {self.sample_rate}")
         self.threshold = self.config.get("threshold", 0.5)
+        self.push_bytes = int(self.config.get("push_ms", 256) * 16) * 2  # 16 samples/ms, 2 bytes each
+        self._pending = b""
         path = self.config.get("model") or download_model()
         # loom-py-rt 1.0.0 checks no signature and takes no `verify`; pass it only when set.
         verify = self.config.get("verify")
@@ -60,6 +66,7 @@ class LoomVAD(VADEngine):
 
     def reset(self):
         self.stream.reset()
+        self._pending = b""
         self._silent = True
 
     def speech_probabilities(self, chunk: bytes) -> list:
@@ -68,6 +75,10 @@ class LoomVAD(VADEngine):
         return self.stream.push([s / 32768.0 for s in samples]).probability("speech")
 
     def is_silence(self, chunk) -> bool:
+        self._pending += chunk
+        if len(self._pending) < self.push_bytes:
+            return self._silent
+        chunk, self._pending = self._pending, b""
         probabilities = self.speech_probabilities(chunk)
         if probabilities:
             self._silent = max(probabilities) < self.threshold

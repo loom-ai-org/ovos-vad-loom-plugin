@@ -28,7 +28,7 @@ def make_vad(answers, **config):
     stream = FakeStream(answers)
     model = SimpleNamespace(speech2class=SimpleNamespace(stream=lambda: stream))
     with mock.patch.object(plugin.loom.Model, "from_file", return_value=model) as from_file:
-        vad = plugin.LoomVAD({"model": "/m.gguf", **config}, sample_rate=16000)
+        vad = plugin.LoomVAD({"model": "/m.gguf", "push_ms": 0, **config}, sample_rate=16000)
     return vad, stream, from_file
 
 
@@ -98,3 +98,26 @@ def test_download_writes_both_files_at_pinned_revision(tmp_path):
     assert (tmp_path / "silero-vad.gguf.sig").is_file()
     assert len(urls) == 2
     assert all(f"/resolve/{plugin.MODEL_REVISION}/" in u for u in urls)
+
+
+def test_audio_is_pushed_in_256_ms_blocks_by_default():
+    vad, stream, _ = make_vad([[0.1] * 8, [0.9] * 8], push_ms=256)
+    chunk = b"\0\0" * 512  # 32 ms
+    answers = [vad.is_silence(chunk) for _ in range(16)]
+    assert [len(p) for p in stream.pushed] == [4096, 4096]
+    assert answers == [True] * 15 + [False]
+
+
+def test_default_push_is_256_ms():
+    vad, _, _ = make_vad([], push_ms=256)
+    assert vad.push_bytes == 4096 * 2
+    with mock.patch.object(plugin.loom.Model, "from_file"):
+        assert plugin.LoomVAD({"model": "/m.gguf"}, sample_rate=16000).push_bytes == 8192
+
+
+def test_reset_drops_pending_audio():
+    vad, stream, _ = make_vad([[0.9]], push_ms=64)
+    vad.is_silence(b"\0\0" * 512)
+    vad.reset()
+    vad.is_silence(b"\0\0" * 512)
+    assert stream.pushed == []
