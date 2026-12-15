@@ -1,63 +1,41 @@
-# ovos-vad-plugin-loom
+# ovos-vad-plugin-loom documentation
+<!-- agent-hint
+covers: the reading order of the docs and one line for each page
+source: docs/
+generated: no
+verify: diff <(ls docs/*.md | grep -v index.md | xargs -n1 basename | sort) <(grep -o '([a-z0-9-]*\.md)' docs/index.md | tr -d '()' | sort -u)
+see: ../README.md
+-->
 
-## Contents
+Speech detection for OpenVoiceOS with Silero VAD v6, on devices as small as a Raspberry Pi Zero.
 
-- [Function](#function)
-- [Settings](#settings)
-- [Model download](#model-download)
-- [Signature check](#signature-check)
-- [Install on armv6l](#install-on-armv6l)
+<!-- speech-figure:start -->
+![Speech probability of a recording of 5.3 s. Speech frames are from 1.06 s to 4.19 s, and the plugin keeps 0.76 s to 4.49 s.](img/speech.png)
+<!-- speech-figure:end -->
 
-## Function
+`img/plot_speech.py` makes this figure from `tests/speech.wav`, with the plugin.
 
-The plugin gives the OpenVoiceOS listener a voice activity detector. The detector is Silero VAD v6, in the loom file `silero-vad.gguf` from the Hugging Face repo `loom-ai-org/silero-vad-loom`.
+## Quickstart
 
-The model gives one speech probability for each frame of 512 samples (32 ms) at 16 kHz. The plugin keeps one loom frame stream open. The stream keeps the model state from one chunk to the next, so the listener can send chunks of any length. The plugin does these steps for each chunk:
-
-1. It adds the chunk to a buffer. Until the buffer holds `push_ms` of audio, it returns the last decision.
-2. It converts the buffered 16-bit mono PCM to floats and pushes them into the stream.
-3. If the push completes one or more frames, the audio is speech when one frame has a probability at or above `threshold`.
-4. If the push completes no frame, the plugin keeps the last decision.
-
-`reset()` clears the stream state and the buffer, and sets the decision to silence.
-
-The plugin accepts only 16 kHz audio. Other sample rates cause a `ValueError`.
-
-## Settings
-
-| Key | Default | Function |
-| :--- | :--- | :--- |
-| `threshold` | `0.5` | Speech probability at which a frame is speech. |
-| `push_ms` | `256` | Audio the plugin collects before one push into loom. Each push has a fixed cost (about 25 ms on a Pi Zero W), so small pushes run slower than real time. The decision lags by up to this time. |
-| `model` | none | Path to a local `silero-vad.gguf`. Put its `.sig` file in the same folder. |
-| `verify` | `null` | Signature policy for loom: `null` (loom decides), `true`, `false`, `"warn"`. Needs a loom-py-rt version with signature checks. |
+```bash
+uv pip install --prerelease=allow ovos-vad-plugin-loom
+```
 
 ```json
-"listener": {
-  "VAD": {
-    "module": "ovos-vad-plugin-loom",
-    "ovos-vad-plugin-loom": {"threshold": 0.5}
+{
+  "listener": {
+    "VAD": {"module": "ovos-vad-plugin-loom"}
   }
 }
 ```
 
-## Model download
+[Getting started](getting-started.md#test-the-plugin-on-a-wav-file) has a script that shows the plugin at work on a WAV file.
 
-When `model` is not set, the plugin downloads `silero-vad.gguf` (4.3 MB) and `silero-vad.gguf.sig` at a pinned revision of the Hugging Face repo. It uses the Python standard library for the download. The files go to `$XDG_CACHE_HOME/ovos-vad-plugin-loom/<revision>/` (default `~/.cache`). The plugin downloads the files one time only.
+## Pages
 
-## Signature check
-
-loom-py-rt 1.0.0 does not check signatures, and its `Model.from_file` takes no `verify` argument. With that version, leave `verify` unset. The plugin passes `verify` to loom only when the setting has a value.
-
-A loom-py-rt version with signature checks examines the model file against its `.sig` file before it loads the model. The loom-ai-org key is built into loom, so the default policy (`require`) loads the published file. If the check fails, the plugin does not load. Set `verify` to `false` only for a file that you trust, for example your own export.
-
-## Install on armv6l
-
-PyPI does not accept armv6l wheels. On a Raspberry Pi Zero, Zero W or Pi 1, install `loom-py-rt` from the loom-py release page before the plugin:
-
-```bash
-uv pip install https://github.com/loom-ai-org/loom-py/releases/download/1.0.0/loom_py_rt-1.0.0-cp311-cp311-linux_armv6l.whl
-uv pip install ovos-vad-plugin-loom
-```
-
-The wheel is for Python 3.11.
+| Page | What you get there |
+| :--- | :--- |
+| [Getting started](getting-started.md) | Install, configuration, a test on a WAV file, and fixes for a plugin that does not load |
+| [Configuration](configuration.md) | Each setting, the CPU load, and use without a network |
+| [How it works](how-it-works.md) | The live decision and the removal of silence |
+| [Development](development.md) | Tests, the benchmark and the figures |

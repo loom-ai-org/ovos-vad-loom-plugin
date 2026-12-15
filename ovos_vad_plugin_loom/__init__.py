@@ -38,24 +38,6 @@ def download_model(directory: Optional[Path] = None) -> Path:
     return model
 
 
-def load_model(path, threads: int, **options):
-    """Load a model that computes on `threads` CPU threads.
-
-    loom reads LOOM_N_THREADS when it opens a model and keeps the value for that model,
-    so the other loom models of the process keep their own count. Its default is every
-    core. This graph is small, and threads that wait for a busy core make it slow.
-    """
-    previous = os.environ.get("LOOM_N_THREADS")
-    os.environ["LOOM_N_THREADS"] = str(threads)
-    try:
-        return loom.Model.from_file(path, **options)
-    finally:
-        if previous is None:
-            del os.environ["LOOM_N_THREADS"]
-        else:
-            os.environ["LOOM_N_THREADS"] = previous
-
-
 class LoomVAD(VADEngine):
     """Silero VAD v6 on the loom runtime.
 
@@ -63,7 +45,7 @@ class LoomVAD(VADEngine):
     its state from one push to the next, so chunks of any length can go in.
     A chunk that completes no frame keeps the last decision.
 
-    Each push into loom has a fixed cost (about 25 ms on a Pi Zero W), so the plugin
+    Each push into loom has a fixed cost, so the plugin
     collects `push_ms` of audio (default 256) before it pushes. The decision lags by
     up to that time.
     """
@@ -79,7 +61,11 @@ class LoomVAD(VADEngine):
         # loom-py-rt 1.0.0 checks no signature and takes no `verify`; pass it only when set.
         verify = self.config.get("verify")
         options = {} if verify is None else {"verify": verify}
-        self.model = load_model(path, int(self.config.get("threads", 1)), **options)
+        # loom computes on every core by default. When another program uses one of them, the threads
+        # wait for each other and the model takes about as long as the audio. loom reads this variable
+        # again after each recurrent pass, so a value for this model alone does not stay.
+        os.environ.setdefault("LOOM_N_THREADS", "1")
+        self.model = loom.Model.from_file(path, **options)
         self.stream = self.model.speech2class.stream()
         # the first push builds the compute graph; do it here, not on live audio
         self.stream.push([0.0] * max(self.push_bytes // 2, 512))

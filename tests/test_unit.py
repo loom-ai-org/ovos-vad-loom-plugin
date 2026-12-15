@@ -154,16 +154,16 @@ def test_extract_speech_without_speech_is_none():
     assert vad.extract_speech(b"\0\0" * 512 * 4) is None
 
 
-@pytest.mark.parametrize("before", [None, "6"])
-@pytest.mark.parametrize("config,expected", [({}, "1"), ({"threads": 2}, "2")])
-def test_threads_apply_to_the_model_of_the_plugin_only(monkeypatch, before, config, expected):
+@pytest.mark.parametrize("before,expected", [(None, "1"), ("6", "6")])
+def test_one_thread_unless_the_user_sets_a_count(monkeypatch, before, expected):
+    monkeypatch.setenv("LOOM_N_THREADS", "x")  # restores the variable after the test
     if before is None:
-        monkeypatch.delenv("LOOM_N_THREADS", raising=False)
+        monkeypatch.delenv("LOOM_N_THREADS")
     else:
         monkeypatch.setenv("LOOM_N_THREADS", before)
     seen = []
     with mock.patch.object(plugin.loom.Model, "from_file",
                            side_effect=lambda path: seen.append(os.environ["LOOM_N_THREADS"]) or mock.MagicMock()):
-        plugin.LoomVAD({"model": "/m.gguf", **config}, sample_rate=16000)
+        plugin.LoomVAD({"model": "/m.gguf"}, sample_rate=16000)
     assert seen == [expected]
-    assert os.environ.get("LOOM_N_THREADS") == before
+    assert os.environ["LOOM_N_THREADS"] == expected  # loom reads it again on live audio
