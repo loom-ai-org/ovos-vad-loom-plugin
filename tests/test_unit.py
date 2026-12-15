@@ -131,3 +131,23 @@ def test_model_is_warmed_up_on_load():
     vad, stream, _ = make_vad([], push_ms=256)
     assert stream.warm == 4096
     assert stream.resets == 1
+
+
+def test_extract_speech_pads_the_first_and_last_speech_frame():
+    audio = bytes(range(256)) * 4 * 40  # 40 frames of 1024 bytes
+    probabilities = [0.1] * 12 + [0.9] * 3 + [0.1] * 4 + [0.5] + [0.1] * 20  # a pause between two parts
+    vad, stream, _ = make_vad([probabilities], padding_duration_ms=64)
+    assert vad.extract_speech(audio) == audio[10 * 1024:22 * 1024]
+    assert [len(p) for p in stream.pushed] == [40 * 512]  # one push for the whole recording
+    assert stream.resets == 3  # after the warm-up, before and after the recording
+
+
+def test_extract_speech_stays_inside_the_audio():
+    audio = b"\1\0" * 512 * 4
+    vad, _, _ = make_vad([[0.9] * 4])
+    assert vad.extract_speech(audio) == audio
+
+
+def test_extract_speech_without_speech_is_none():
+    vad, _, _ = make_vad([[0.49] * 4])
+    assert vad.extract_speech(b"\0\0" * 512 * 4) is None

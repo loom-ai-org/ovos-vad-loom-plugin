@@ -10,6 +10,7 @@ from ovos_plugin_manager.templates.vad import VADEngine
 MODEL_REPO = "loom-ai-org/silero-vad-loom"
 MODEL_REVISION = "01603e4021922aaee1f759ddaf365d56baad6279"
 MODEL_FILE = "silero-vad.gguf"
+FRAME_BYTES = 1024  # the model scores 512 samples of 16 bits at a time
 
 
 def cache_dir() -> Path:
@@ -86,3 +87,19 @@ class LoomVAD(VADEngine):
         if probabilities:
             self._silent = max(probabilities) < self.threshold
         return self._silent
+
+    def extract_speech(self, audio: bytes) -> Optional[bytes]:
+        """Return the audio from the first to the last speech frame, or None without speech.
+
+        `padding_duration_ms` of audio stays on each side. The whole recording goes into
+        loom in one push, so the decisions do not lag as in a live stream.
+        """
+        self.reset()
+        probabilities = self.speech_probabilities(audio)
+        self.reset()
+        speech = [i for i, p in enumerate(probabilities) if p >= self.threshold]
+        if not speech:
+            return None
+        padding = self.padding_duration_ms * 32  # 32 bytes per ms
+        start = max(0, speech[0] * FRAME_BYTES - padding)
+        return audio[start:(speech[-1] + 1) * FRAME_BYTES + padding]
