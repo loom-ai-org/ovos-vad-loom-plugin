@@ -35,7 +35,7 @@ This page lists each setting. They go in a section with the name of the plugin, 
 | `model` | download | Path to a local `silero-vad.gguf`. |
 | `verify` | `null` | The signature check of the model file. See [Signature check](#signature-check). |
 
-The listener has its own VAD settings in the same section, such as `silence_seconds` and `speech_seconds`. They set how much silence ends a command and how much speech starts one.
+The listener sets how much speech starts a command with `speech_begin` (default `0.3` s), and how much silence ends it with `silence_end` (default `0.7` s). These keys are in `listener`, not in `VAD`.
 
 ## CPU load
 
@@ -60,16 +60,16 @@ Measured on a Raspberry Pi 4 Model B Rev 1.4 with loom-py-rt 1.0.0. `*` marks th
 | 256 | 4 | yes | 273.7 % | 939 ms |
 <!-- cpu:end -->
 
-Each call of the model has a fixed cost, so a small `push_ms` uses more CPU. A large `push_ms` makes the decision later, by up to that time.
+Each call of the model has a fixed cost, so many small calls use more CPU. A large `push_ms` makes the decision later, by up to that time. The listener sends chunks of 128 ms (4096 bytes) by default. A `push_ms` of `128` or less then makes one call for each chunk, so it gives the same decisions and the same load as `128`. The rows below `128` in the table use chunks of `push_ms`.
 
 - On a Raspberry Pi Zero, keep `256` or more.
-- On a faster device, `32` gives the earliest decision.
+- On a faster device, `128` gives the earliest decision with the default chunk.
 
 ### CPU threads
 
 The plugin sets the environment variable `LOOM_N_THREADS` to `1` when it has no value. With more threads, the CPU load is higher for the same result. When another program uses one of the cores, the threads wait for each other, and the model takes almost as long as the audio. The table shows both cases.
 
-loom has no thread setting for one model. The variable thus applies to each loom model that the same process loads after the VAD, such as a speech recognition model in the listener. To use another number of threads, set `LOOM_N_THREADS` before the listener starts.
+loom applies the variable to a model when it opens it. Silero VAD is a recurrent model, and loom reads the variable again after each pass, so a value for the VAD alone does not stay. The variable thus also applies to the other loom models of the process that set no value of their own, such as a speech recognition model. `ovos-ww-plugin-loom` sets its own value. To use another number of threads, set `LOOM_N_THREADS` before the listener starts.
 
 ## Use without a network
 

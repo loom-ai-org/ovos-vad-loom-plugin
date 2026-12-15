@@ -31,7 +31,7 @@ Put this in `~/.config/mycroft/mycroft.conf` and restart the listener:
 }
 ```
 
-The plugin downloads the model (4.3 MB) on its first start. The listener then uses it to find the end of each command, and to remove the silence around the command before speech recognition.
+The plugin downloads the model (4.3 MB) on its first start. The listener then uses it to run the wake word only while somebody speaks, to find the end of each command, and to remove the silence around a command before a speech recognition plugin that does not stream.
 
 ## Documentation
 

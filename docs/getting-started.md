@@ -83,7 +83,7 @@ The log of the listener shows `VAD plugin ovos-vad-plugin-loom could not be load
 | :--- | :--- |
 | `URLError` or `HTTPError` | The download failed. Connect the device for the first start, or [prepare the model](configuration.md#use-without-a-network). |
 | `Silero VAD takes 16000 Hz audio` | `sample_rate` in `listener` is not `16000`. |
-| `No module named 'loom'` | The runtime is not installed. On armv6l, use [its wheel](#raspberry-pi-zero-armv6l). |
+| `'NoneType' object is not callable` | The runtime `loom-py-rt` is not installed. On armv6l, use [its wheel](#raspberry-pi-zero-armv6l). |
 
 ---
 [Home](index.md) · [Configuration →](configuration.md)
