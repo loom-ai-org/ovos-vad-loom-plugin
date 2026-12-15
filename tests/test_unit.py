@@ -1,3 +1,4 @@
+import os
 import struct
 from types import SimpleNamespace
 from unittest import mock
@@ -151,3 +152,18 @@ def test_extract_speech_stays_inside_the_audio():
 def test_extract_speech_without_speech_is_none():
     vad, _, _ = make_vad([[0.49] * 4])
     assert vad.extract_speech(b"\0\0" * 512 * 4) is None
+
+
+@pytest.mark.parametrize("before", [None, "6"])
+@pytest.mark.parametrize("config,expected", [({}, "1"), ({"threads": 2}, "2")])
+def test_threads_apply_to_the_model_of_the_plugin_only(monkeypatch, before, config, expected):
+    if before is None:
+        monkeypatch.delenv("LOOM_N_THREADS", raising=False)
+    else:
+        monkeypatch.setenv("LOOM_N_THREADS", before)
+    seen = []
+    with mock.patch.object(plugin.loom.Model, "from_file",
+                           side_effect=lambda path: seen.append(os.environ["LOOM_N_THREADS"]) or mock.MagicMock()):
+        plugin.LoomVAD({"model": "/m.gguf", **config}, sample_rate=16000)
+    assert seen == [expected]
+    assert os.environ.get("LOOM_N_THREADS") == before

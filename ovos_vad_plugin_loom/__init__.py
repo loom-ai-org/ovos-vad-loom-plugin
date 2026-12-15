@@ -38,6 +38,24 @@ def download_model(directory: Optional[Path] = None) -> Path:
     return model
 
 
+def load_model(path, threads: int, **options):
+    """Load a model that computes on `threads` CPU threads.
+
+    loom reads LOOM_N_THREADS when it opens a model and keeps the value for that model,
+    so the other loom models of the process keep their own count. Its default is every
+    core. This graph is small, and threads that wait for a busy core make it slow.
+    """
+    previous = os.environ.get("LOOM_N_THREADS")
+    os.environ["LOOM_N_THREADS"] = str(threads)
+    try:
+        return loom.Model.from_file(path, **options)
+    finally:
+        if previous is None:
+            del os.environ["LOOM_N_THREADS"]
+        else:
+            os.environ["LOOM_N_THREADS"] = previous
+
+
 class LoomVAD(VADEngine):
     """Silero VAD v6 on the loom runtime.
 
@@ -61,7 +79,7 @@ class LoomVAD(VADEngine):
         # loom-py-rt 1.0.0 checks no signature and takes no `verify`; pass it only when set.
         verify = self.config.get("verify")
         options = {} if verify is None else {"verify": verify}
-        self.model = loom.Model.from_file(path, **options)
+        self.model = load_model(path, int(self.config.get("threads", 1)), **options)
         self.stream = self.model.speech2class.stream()
         # the first push builds the compute graph; do it here, not on live audio
         self.stream.push([0.0] * max(self.push_bytes // 2, 512))
