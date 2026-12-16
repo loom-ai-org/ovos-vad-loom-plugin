@@ -172,7 +172,7 @@ def test_one_thread_unless_the_user_sets_a_count(monkeypatch, before, expected):
 def test_extract_speech_pushes_a_long_recording_in_blocks():
     frames = 300  # 9.6 s: blocks of 128, 128 and 44 frames
     probabilities = [[0.1] * 128, [0.1] * 100 + [0.9] * 28, [0.9] * 4 + [0.1] * 40]
-    vad, stream, _ = make_vad(probabilities, padding_duration_ms=32.5)
+    vad, stream, _ = make_vad(probabilities, padding_duration_ms=32.55)  # 1041.6 bytes: whole samples are 1040
     audio = bytes(range(256)) * 4 * frames
     assert vad.extract_speech(audio) == audio[228 * 1024 - 1040:260 * 1024 + 1040]
     assert [len(p) for p in stream.pushed] == [128 * 512, 128 * 512, 44 * 512]

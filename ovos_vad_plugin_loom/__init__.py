@@ -107,6 +107,6 @@ class LoomVAD(VADEngine):
         speech = [i for i, p in enumerate(probabilities) if p >= self.threshold]
         if not speech:
             return None
-        padding = int(self.padding_duration_ms * 32)  # 32 bytes per ms
+        padding = int(self.padding_duration_ms * 16) * 2  # whole 16-bit samples
         start = max(0, speech[0] * FRAME_BYTES - padding)
         return audio[start:(speech[-1] + 1) * FRAME_BYTES + padding]
