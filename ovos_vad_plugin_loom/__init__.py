@@ -11,6 +11,7 @@ MODEL_REPO = "loom-ai-org/silero-vad-loom"
 MODEL_REVISION = "01603e4021922aaee1f759ddaf365d56baad6279"
 MODEL_FILE = "silero-vad.gguf"
 FRAME_BYTES = 1024  # the model scores 512 samples of 16 bits at a time
+TRIM_BLOCK_BYTES = 128 * FRAME_BYTES  # 4 s per push when a recording is trimmed: memory stays small
 
 
 def cache_dir() -> Path:
@@ -95,15 +96,17 @@ class LoomVAD(VADEngine):
     def extract_speech(self, audio: bytes) -> Optional[bytes]:
         """Return the audio from the first to the last speech frame, or None without speech.
 
-        `padding_duration_ms` of audio stays on each side. The whole recording goes into
-        loom in one push, so the decisions do not lag as in a live stream.
+        `padding_duration_ms` of audio stays on each side. The recording goes into loom
+        from a clean state and without the live buffer, so the decisions do not lag.
         """
         self.reset()
-        probabilities = self.speech_probabilities(audio)
+        probabilities = []
+        for start in range(0, len(audio), TRIM_BLOCK_BYTES):
+            probabilities += self.speech_probabilities(audio[start:start + TRIM_BLOCK_BYTES])
         self.reset()
         speech = [i for i, p in enumerate(probabilities) if p >= self.threshold]
         if not speech:
             return None
-        padding = self.padding_duration_ms * 32  # 32 bytes per ms
+        padding = int(self.padding_duration_ms * 32)  # 32 bytes per ms
         start = max(0, speech[0] * FRAME_BYTES - padding)
         return audio[start:(speech[-1] + 1) * FRAME_BYTES + padding]

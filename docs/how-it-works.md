@@ -38,7 +38,7 @@ The buffer makes the decision late by up to `push_ms`. No audio is lost, because
 
 Before speech recognition, the listener calls `extract_speech(audio)` with the full recording. It does this only when `remove_silence` is `true` in `listener` (the default), the speech recognition plugin does not stream, and the recording is longer than 1 s. When the result is shorter than 1 s, the listener uses the full recording.
 
-1. The plugin clears the state and sends the full recording to the model in one call. The decisions are thus for each frame, without the delay of the live buffer.
+1. The plugin clears the state and sends the full recording to the model, in blocks of 4 s. The decisions are thus for each frame, without the delay of the live buffer.
 2. It finds the first and the last speech frame, and adds `padding_duration_ms` of audio on each side.
 3. It returns the audio between these points. A pause inside the command stays.
 4. When no frame is speech, it returns `None`, and the listener uses the full recording.
