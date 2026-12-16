@@ -1,0 +1,64 @@
+{
+ "machine": "Raspberry Pi 4 Model B Rev 1.4",
+ "arch": "aarch64",
+ "python": "3.13.5",
+ "loom-py-rt": "1.0.0",
+ "rows": [
+  {
+   "push_ms": 32,
+   "threads": 1,
+   "busy_core": false,
+   "cpu_percent": 11.2,
+   "wall_percent": 11.2
+  },
+  {
+   "push_ms": 64,
+   "threads": 1,
+   "busy_core": false,
+   "cpu_percent": 6.3,
+   "wall_percent": 6.3
+  },
+  {
+   "push_ms": 128,
+   "threads": 1,
+   "busy_core": false,
+   "cpu_percent": 3.8,
+   "wall_percent": 3.8
+  },
+  {
+   "push_ms": 256,
+   "threads": 1,
+   "busy_core": false,
+   "cpu_percent": 3.2,
+   "wall_percent": 3.2
+  },
+  {
+   "push_ms": 512,
+   "threads": 1,
+   "busy_core": false,
+   "cpu_percent": 2.5,
+   "wall_percent": 2.5
+  },
+  {
+   "push_ms": 256,
+   "threads": 4,
+   "busy_core": false,
+   "cpu_percent": 7.6,
+   "wall_percent": 3.3
+  },
+  {
+   "push_ms": 256,
+   "threads": 1,
+   "busy_core": true,
+   "cpu_percent": 3.1,
+   "wall_percent": 3.2
+  },
+  {
+   "push_ms": 256,
+   "threads": 4,
+   "busy_core": true,
+   "cpu_percent": 273.7,
+   "wall_percent": 93.9
+  }
+ ]
+}

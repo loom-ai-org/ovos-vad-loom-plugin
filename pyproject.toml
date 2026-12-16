@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ovos-vad-plugin-loom"
+dynamic = ["version"]
+description = "Silero VAD v6 on the loom runtime, as an OpenVoiceOS VAD plugin"
+readme = "README.md"
+license = { text = "Apache-2.0" }
+authors = [{ name = "JarbasAi", email = "jarbasai@mailfence.com" }]
+requires-python = ">=3.10"
+keywords = ["vad", "silero", "loom", "ovos", "openvoiceos", "plugin", "voice-activity-detection"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Multimedia :: Sound/Audio :: Speech",
+]
+dependencies = [
+    "ovos-plugin-manager>=2.1.0",
+    "loom-py-rt>=1.0.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/loom-ai-org/ovos-vad-loom-plugin"
+Repository = "https://github.com/loom-ai-org/ovos-vad-loom-plugin"
+
+[project.entry-points."opm.VAD"]
+"ovos-vad-plugin-loom" = "ovos_vad_plugin_loom:LoomVAD"
+
+[tool.setuptools.packages.find]
+include = ["ovos_vad_plugin_loom*"]
+
+[tool.setuptools.dynamic]
+version = { attr = "ovos_vad_plugin_loom.version.__version__" }
